@@ -210,7 +210,7 @@ class ZEPBMergerApp(BaseApp):
 
         self.btn_run = ctk.CTkButton(
             buttons_frame,
-            text="🚀 Начать объединение",
+            text="Начать объединение",
             command=self.run_merge,
             height=45,
             width=200,
@@ -226,7 +226,7 @@ class ZEPBMergerApp(BaseApp):
 
         self.btn_open_output = ctk.CTkButton(
             buttons_frame,
-            text="📂 Открыть папку",
+            text="Открыть папку",
             command=self.open_output_folder,
             height=45,
             width=150,
@@ -237,7 +237,7 @@ class ZEPBMergerApp(BaseApp):
 
         self.btn_clear_settings = ctk.CTkButton(
             buttons_frame,
-            text="🗑️ Очистить",
+            text="Очистить",
             command=self.clear_settings,
             height=45,
             width=120,
@@ -299,7 +299,7 @@ class ZEPBMergerApp(BaseApp):
         if 'output_folder' in settings and Path(settings['output_folder']).exists():
             self.output_folder.set(settings['output_folder'])
 
-        self.log_widget.log("⚙️ Настройки загружены из предыдущей сессии")
+        self.safe_ui_update(self.log_widget.log, "⚙️ Настройки загружены из предыдущей сессии")
 
     def save_settings(self):
         """Сохранение настроек"""
@@ -316,8 +316,8 @@ class ZEPBMergerApp(BaseApp):
 
     def update_stats(self):
         """Обновление статистики"""
-        self.stats_zepb.configure(text=f"📄 ЗЭПБ: {len(self.zepb_dict)}")
-        self.stats_notif.configure(text=f"📋 Уведомления: {len(self.insert_dict)}")
+        self.safe_ui_update(self.stats_zepb.configure, text=f"📄 ЗЭПБ: {len(self.zepb_dict)}")
+        self.safe_ui_update(self.stats_notif.configure, text=f"📋 Уведомления: {len(self.insert_dict)}")
 
     def check_ready(self):
         """Проверка готовности к работе"""
@@ -325,17 +325,15 @@ class ZEPBMergerApp(BaseApp):
                 self.insert_folder.get() and
                 self.output_folder.get()):
 
-            self.btn_run.configure(state="normal")
-            self.stats_status.configure(
-                text="✅ Можно начинать",
-                text_color=config.SUCCESS_COLOR
-            )
+            self.safe_ui_update(self.btn_run.configure, state="normal")
+            self.safe_ui_update(self.stats_status.configure,
+                              text="✅ Можно начинать",
+                              text_color=config.SUCCESS_COLOR)
         else:
-            self.btn_run.configure(state="disabled")
-            self.stats_status.configure(
-                text="❌ Выберите все папки",
-                text_color=config.ERROR_COLOR
-            )
+            self.safe_ui_update(self.btn_run.configure, state="disabled")
+            self.safe_ui_update(self.stats_status.configure,
+                              text="❌ Выберите все папки",
+                              text_color=config.ERROR_COLOR)
 
     def clear_settings(self):
         """Очистка настроек"""
@@ -354,10 +352,10 @@ class ZEPBMergerApp(BaseApp):
 
             self.update_stats()
             self.check_ready()
-            self.log_widget.log("🗑️ Все настройки очищены")
+            self.safe_ui_update(self.log_widget.log, "🗑️ Все настройки очищены")
 
         except Exception as e:
-            self.log_widget.log(f"❌ Ошибка очистки настроек: {str(e)}")
+            self.safe_ui_update(self.log_widget.log, f"❌ Ошибка очистки настроек: {str(e)}")
 
     def process_files(self):
         """Основной метод обработки файлов - вызывает run_merge"""
@@ -370,10 +368,10 @@ class ZEPBMergerApp(BaseApp):
 
         self.is_processing = True
         self.set_interface_enabled(False)
-        self.progress_widget.pack(fill="x", pady=(0, 10))
-        self.progress_widget.reset()
-        self.log_widget.clear()
-        self.btn_open_output.configure(state="disabled")
+        self.safe_ui_update(self.progress_widget.pack, fill="x", pady=(0, 10))
+        self.safe_ui_update(self.progress_widget.reset)
+        self.safe_ui_update(self.log_widget.clear)
+        self.safe_ui_update(self.btn_open_output.configure, state="disabled")
 
         # Запуск в отдельном потоке
         thread = threading.Thread(target=self._run_merge_thread)
@@ -385,29 +383,29 @@ class ZEPBMergerApp(BaseApp):
         try:
             total = len(self.insert_dict)
             if total == 0:
-                self.log_widget.log("❌ Не найдено ни одного уведомления для обработки.")
+                self.safe_ui_update(self.log_widget.log, "❌ Не найдено ни одного уведомления для обработки.")
                 return
 
             log_entries = []
             processed = 0
             skipped = 0
 
-            self.log_widget.log(f"🚀 Начинаем обработку {total} уведомлений...")
+            self.safe_ui_update(self.log_widget.log, f"🚀 Начинаем обработку {total} уведомлений...")
 
             for i, (notif_code, notif_path) in enumerate(self.insert_dict.items(), 1):
-                if not self.is_processing:
+                if not self.is_processing or self._is_closing:
                     break
 
                 # Обновление прогресса
                 progress = i / total
-                self.progress_widget.update_progress(progress, f"Обработка: {notif_code}")
+                self.safe_ui_update(self.progress_widget.update_progress, progress, f"Обработка: {notif_code}")
 
                 # Поиск соответствующего ЗЭПБ
                 zepb_path = self.find_matching_zepb(notif_code, notif_path.name)
 
                 if not zepb_path:
                     msg = f"⚠️ Не найден ЗЭПБ для: {notif_path.name}"
-                    self.log_widget.log(msg)
+                    self.safe_ui_update(self.log_widget.log, msg)
                     log_entries.append(msg)
                     skipped += 1
                     continue
@@ -419,17 +417,20 @@ class ZEPBMergerApp(BaseApp):
                     skipped += 1
 
             # Финальный отчет
-            self.finalize_processing(processed, skipped, total, log_entries)
+            if not self._is_closing:
+                self.finalize_processing(processed, skipped, total, log_entries)
 
         except Exception as e:
-            self.log_widget.log(f"💥 Критическая ошибка: {str(e)}")
-            messagebox.showerror("Ошибка", f"Произошла критическая ошибка:\n{str(e)}")
+            if not self._is_closing:
+                self.safe_ui_update(self.log_widget.log, f"💥 Критическая ошибка: {str(e)}")
+                self.safe_ui_update(messagebox.showerror, "Ошибка", f"Произошла критическая ошибка:\n{str(e)}")
 
         finally:
             self.is_processing = False
-            self.set_interface_enabled(True)
-            self.progress_widget.pack_forget()
-            self.save_settings()
+            if not self._is_closing:
+                self.set_interface_enabled(True)
+                self.safe_ui_update(self.progress_widget.pack_forget)
+                self.save_settings()
 
     def find_matching_zepb(self, notif_code: str, notif_filename: str) -> Path:
         """Поиск соответствующего ЗЭПБ файла"""
@@ -453,7 +454,7 @@ class ZEPBMergerApp(BaseApp):
         try:
             # Проверка на уже обработанный файл
             if self.file_processor.is_already_processed(zepb_path.name):
-                self.log_widget.log(f"⏭️ Пропущен обработанный: {zepb_path.name}")
+                self.safe_ui_update(self.log_widget.log, f"⏭️ Пропущен обработанный: {zepb_path.name}")
                 return False
 
             # Создание имени выходного файла
@@ -463,15 +464,15 @@ class ZEPBMergerApp(BaseApp):
             # Объединение PDF
             if self.pdf_processor.merge_pdfs(notif_path, zepb_path, output_path):
                 msg = f"✅ Объединено: {output_path.name}"
-                self.log_widget.log(msg)
+                self.safe_ui_update(self.log_widget.log, msg)
                 return True
             else:
                 msg = f"❌ Ошибка объединения: {notif_code}"
-                self.log_widget.log(msg)
+                self.safe_ui_update(self.log_widget.log, msg)
                 return False
 
         except Exception as e:
-            self.log_widget.log(f"❌ Ошибка при обработке {notif_code}: {str(e)}")
+            self.safe_ui_update(self.log_widget.log, f"❌ Ошибка при обработке {notif_code}: {str(e)}")
             return False
 
     def create_output_filename(self, zepb_filename: str) -> str:
@@ -500,14 +501,14 @@ class ZEPBMergerApp(BaseApp):
 📋 Всего обработано: {total}
         """
 
-        self.log_widget.log(result_msg)
+        self.safe_ui_update(self.log_widget.log, result_msg)
         log_entries.append(result_msg)
 
         # Сохранение лога в файл
         self.save_processing_log(log_entries)
 
-        self.btn_open_output.configure(state="normal")
-        self.progress_widget.update_progress(1.0, "Обработка завершена")
+        self.safe_ui_update(self.btn_open_output.configure, state="normal")
+        self.safe_ui_update(self.progress_widget.update_progress, 1.0, "Обработка завершена")
 
     def save_processing_log(self, log_entries: list):
         """Сохранение лога обработки в файл"""
@@ -519,31 +520,31 @@ class ZEPBMergerApp(BaseApp):
             with open(log_path, "w", encoding="utf-8") as log_file:
                 log_file.write("\n".join(log_entries))
 
-            self.log_widget.log(f"📄 Лог сохранён: {log_filename}")
+            self.safe_ui_update(self.log_widget.log, f"📄 Лог сохранён: {log_filename}")
 
         except Exception as e:
-            self.log_widget.log(f"❌ Ошибка сохранения лога: {e}")
+            self.safe_ui_update(self.log_widget.log, f"❌ Ошибка сохранения лога: {e}")
 
     def set_interface_enabled(self, enabled: bool):
         """Включение/отключение интерфейса"""
         state = "normal" if enabled else "disabled"
-        self.btn_run.configure(state=state)
-        self.btn_clear_settings.configure(state=state)
-        self.btn_open_output.configure(state=state)
+        self.safe_ui_update(self.btn_run.configure, state=state)
+        self.safe_ui_update(self.btn_clear_settings.configure, state=state)
+        self.safe_ui_update(self.btn_open_output.configure, state=state)
 
     def open_output_folder(self):
         """Открытие папки с результатами"""
         if self.output_folder.get() and Path(self.output_folder.get()).exists():
             subprocess.Popen(f'explorer "{self.output_folder.get()}"')
         else:
-            self.log_widget.log("❌ Папка результата не найдена или не выбрана.")
+            self.safe_ui_update(self.log_widget.log, "❌ Папка результата не найдена или не выбрана.")
 
     def on_close(self):
-        """Обработчик закрытия окна - возврат в главное меню"""
-        self.is_processing = False
+        """Обработчик закрытия окна"""
+        self.stop_processing()  # Останавливаем все процессы
         self.root.destroy()
         # Убираем из списка открытых окон
-        if self in self.mode_selector.open_windows:
+        if hasattr(self.mode_selector, 'open_windows') and self in self.mode_selector.open_windows:
             self.mode_selector.open_windows.remove(self)
         self.mode_selector.show_selector()
 

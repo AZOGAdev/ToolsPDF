@@ -16,6 +16,7 @@ class BaseApp(LogMixin):
         self.mode_selector = mode_selector
         self.settings_file = config.SETTINGS_FILE
         self.is_processing = False
+        self._is_closing = False  # Флаг закрытия приложения
 
     def setup_ui(self):
         """Настройка пользовательского интерфейса - можно переопределить"""
@@ -33,6 +34,19 @@ class BaseApp(LogMixin):
         x = (window.winfo_screenwidth() // 2) - (width // 2)
         y = (window.winfo_screenheight() // 2) - (height // 2)
         window.geometry(f'{width}x{height}+{x}+{y}')
+
+    def safe_ui_update(self, func, *args, **kwargs):
+        """Безопасное обновление UI (проверяет, что окно еще существует)"""
+        if hasattr(self, 'root') and self.root.winfo_exists() and not self._is_closing:
+            try:
+                func(*args, **kwargs)
+            except (tk.TclError, Exception) as e:
+                self.log_debug(f"UI update failed (window closed): {e}")
+
+    def stop_processing(self):
+        """Остановка всех процессов"""
+        self.is_processing = False
+        self._is_closing = True
 
     def load_settings(self) -> Dict[str, Any]:
         """Загрузка настроек из файла"""
